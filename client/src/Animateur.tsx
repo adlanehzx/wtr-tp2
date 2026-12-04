@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { io, Socket } from "socket.io-client";
+import ListeResultats from "./ListeResultats";
 import { Reponse, Resultats } from "./types";
 
 export default function Animateur() {
@@ -11,7 +12,7 @@ export default function Animateur() {
   const [salle, setSalle] = useState("");
   const [question, setQuestion] = useState("");
   const [choix, setChoix] = useState(["", "", "", ""]);
-  const [clos, setClos] = useState<Resultats | null>(null);
+  const [sondages, setSondages] = useState<Record<string, Resultats>>({});
 
   function seConnecter(evenement: FormEvent) {
     evenement.preventDefault();
@@ -29,7 +30,11 @@ export default function Animateur() {
       setSalles(liste);
       setSalle(liste[0]);
     });
-    nouvelleSocket.on("sondage:clos", setClos);
+    const memoriser = (resultats: Resultats) =>
+      setSondages((actuels) => ({ ...actuels, [resultats.sondage.room]: resultats }));
+    nouvelleSocket.on("sondage:ouvert", memoriser);
+    nouvelleSocket.on("sondage:resultats", memoriser);
+    nouvelleSocket.on("sondage:clos", memoriser);
   }
 
   function afficher(reponse: Reponse, succes: string) {
@@ -38,7 +43,6 @@ export default function Animateur() {
 
   function ouvrir(evenement: FormEvent) {
     evenement.preventDefault();
-    setClos(null);
     const choixRemplis = choix.filter((texte) => texte.trim() !== "");
     socket?.emit("sondage:ouvrir", { salle, question, choix: choixRemplis }, (reponse: Reponse) =>
       afficher(reponse, "Sondage ouvert")
@@ -101,16 +105,10 @@ export default function Animateur() {
         </button>
       </form>
       {message !== "" && <p>{message}</p>}
-      {clos !== null && (
+      {sondages[salle] !== undefined && (
         <div>
-          <h2>Résultats finaux : {clos.sondage.question}</h2>
-          <ul>
-            {Object.entries(clos.comptes).map(([nom, nombre]) => (
-              <li key={nom}>
-                {nom} : {nombre}
-              </li>
-            ))}
-          </ul>
+          <h2>{sondages[salle].sondage.question}</h2>
+          <ListeResultats resultats={sondages[salle]} />
         </div>
       )}
     </div>

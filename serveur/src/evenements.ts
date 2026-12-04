@@ -15,11 +15,14 @@ export type DonneesSondage = {
 
 export type ClientVersServeur = {
   "salle:rejoindre": (salle: string, reponse: (resultat: Reponse) => void) => void;
+  "sondage:voter": (pollId: number, choix: string, reponse: (resultat: Reponse) => void) => void;
 };
 
 export type ServeurVersClient = {
   "salle:liste": (salles: string[]) => void;
   "salle:presents": (pseudos: string[]) => void;
+  "sondage:ouvert": (resultats: Resultats) => void;
+  "sondage:resultats": (resultats: Resultats) => void;
   "sondage:clos": (resultats: Resultats) => void;
 };
 
@@ -30,6 +33,8 @@ export type ClientVersAdmin = {
 
 export type AdminVersClient = {
   "salle:liste": (salles: string[]) => void;
+  "sondage:ouvert": (resultats: Resultats) => void;
+  "sondage:resultats": (resultats: Resultats) => void;
   "sondage:clos": (resultats: Resultats) => void;
 };
 

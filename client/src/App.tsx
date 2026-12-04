@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { io, Socket } from "socket.io-client";
+import ListeResultats from "./ListeResultats";
 import { Reponse, Resultats } from "./types";
 
 export default function App() {
@@ -9,7 +10,8 @@ export default function App() {
   const [salles, setSalles] = useState<string[]>([]);
   const [salle, setSalle] = useState<string | null>(null);
   const [presents, setPresents] = useState<string[]>([]);
-  const [clos, setClos] = useState<Resultats | null>(null);
+  const [sondage, setSondage] = useState<Resultats | null>(null);
+  const [messageVote, setMessageVote] = useState("");
 
   function seConnecter(evenement: FormEvent) {
     evenement.preventDefault();
@@ -29,7 +31,9 @@ export default function App() {
     });
     nouvelleSocket.on("salle:liste", setSalles);
     nouvelleSocket.on("salle:presents", setPresents);
-    nouvelleSocket.on("sondage:clos", setClos);
+    nouvelleSocket.on("sondage:ouvert", setSondage);
+    nouvelleSocket.on("sondage:resultats", setSondage);
+    nouvelleSocket.on("sondage:clos", setSondage);
   }
 
   function rejoindre(nom: string) {
@@ -37,10 +41,20 @@ export default function App() {
       if (reponse.ok) {
         setErreur("");
         setSalle(nom);
-        setClos(null);
+        setSondage(null);
+        setMessageVote("");
       } else {
         setErreur(reponse.raison);
       }
+    });
+  }
+
+  function voter(choix: string) {
+    if (sondage === null) {
+      return;
+    }
+    socket?.emit("sondage:voter", sondage.sondage.id, choix, (reponse: Reponse) => {
+      setMessageVote(reponse.ok ? "Vote accepté" : reponse.raison);
     });
   }
 
@@ -81,16 +95,17 @@ export default function App() {
           </ul>
         </div>
       )}
-      {clos !== null && (
+      {sondage !== null && (
         <div>
-          <h2>Résultats finaux : {clos.sondage.question}</h2>
-          <ul>
-            {Object.entries(clos.comptes).map(([nom, nombre]) => (
-              <li key={nom}>
-                {nom} : {nombre}
-              </li>
+          <h2>{sondage.sondage.question}</h2>
+          {sondage.sondage.open &&
+            sondage.sondage.choices.map((choix) => (
+              <button key={choix} onClick={() => voter(choix)}>
+                {choix}
+              </button>
             ))}
-          </ul>
+          {messageVote !== "" && <p>{messageVote}</p>}
+          <ListeResultats resultats={sondage} />
         </div>
       )}
     </div>

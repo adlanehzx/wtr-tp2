@@ -2,11 +2,23 @@ import { Resultats } from "./evenements";
 import { Poll, Vote } from "./types";
 
 const sondages: Poll[] = [];
-export const votes: Vote[] = [];
+const votes: Vote[] = [];
 let prochainId = 1;
 
 export function sondageOuvert(salle: string): Poll | undefined {
   return sondages.find((sondage) => sondage.room === salle && sondage.open);
+}
+
+export function trouverSondage(id: number): Poll | undefined {
+  return sondages.find((sondage) => sondage.id === id);
+}
+
+export function aDejaVote(pollId: number, pseudo: string): boolean {
+  return votes.some((vote) => vote.pollId === pollId && vote.pseudo === pseudo);
+}
+
+export function enregistrerVote(vote: Vote) {
+  votes.push(vote);
 }
 
 export function ouvrirSondage(salle: string, question: string, choix: string[]): Poll {

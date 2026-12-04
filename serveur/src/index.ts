@@ -8,7 +8,15 @@ import {
   DonneesSocket,
   ServeurVersClient,
 } from "./evenements";
-import { calculerResultats, cloturerSondage, ouvrirSondage, sondageOuvert } from "./sondages";
+import {
+  aDejaVote,
+  calculerResultats,
+  cloturerSondage,
+  enregistrerVote,
+  ouvrirSondage,
+  sondageOuvert,
+  trouverSondage,
+} from "./sondages";
 import { Participant } from "./types";
 
 const SALLES = ["Salle 1", "Salle 2", "Salle 3"];
@@ -70,6 +78,39 @@ io.on("connection", (socket) => {
     if (ancienneSalle !== null) {
       envoyerPresents(ancienneSalle);
     }
+    const sondage = sondageOuvert(salle);
+    if (sondage !== undefined) {
+      socket.emit("sondage:ouvert", calculerResultats(sondage));
+    }
+  });
+
+  socket.on("sondage:voter", (pollId, choix, reponse) => {
+    const sondage = trouverSondage(pollId);
+    if (sondage === undefined) {
+      reponse({ ok: false, raison: "Ce sondage n'existe pas" });
+      return;
+    }
+    if (!sondage.open) {
+      reponse({ ok: false, raison: "Le sondage est clos" });
+      return;
+    }
+    if (participant.room !== sondage.room) {
+      reponse({ ok: false, raison: "Vous n'êtes pas dans la salle de ce sondage" });
+      return;
+    }
+    if (!sondage.choices.includes(choix)) {
+      reponse({ ok: false, raison: "Ce choix n'existe pas" });
+      return;
+    }
+    if (aDejaVote(sondage.id, participant.pseudo)) {
+      reponse({ ok: false, raison: "Vous avez déjà voté" });
+      return;
+    }
+    enregistrerVote({ pollId: sondage.id, pseudo: participant.pseudo, choice: choix });
+    reponse({ ok: true });
+    const resultats = calculerResultats(sondage);
+    io.to(sondage.room).emit("sondage:resultats", resultats);
+    admin.emit("sondage:resultats", resultats);
   });
 
   socket.on("disconnect", () => {
@@ -117,8 +158,11 @@ admin.on("connection", (socket) => {
       reponse({ ok: false, raison: "Un sondage est déjà ouvert dans cette salle" });
       return;
     }
-    ouvrirSondage(donnees.salle, question, choix);
+    const sondage = ouvrirSondage(donnees.salle, question, choix);
     reponse({ ok: true });
+    const resultats = calculerResultats(sondage);
+    io.to(sondage.room).emit("sondage:ouvert", resultats);
+    admin.emit("sondage:ouvert", resultats);
   });
 
   socket.on("sondage:cloturer", (salle, reponse) => {
