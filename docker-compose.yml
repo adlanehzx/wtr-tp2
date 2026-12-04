@@ -1,0 +1,12 @@
+services:
+  serveur:
+    build: ./serveur
+    restart: unless-stopped
+
+  client:
+    build: ./client
+    ports:
+      - "3000:3000"
+    depends_on:
+      - serveur
+    restart: unless-stopped
