@@ -13,8 +13,12 @@ export function trouverSondage(id: number): Poll | undefined {
   return sondages.find((sondage) => sondage.id === id);
 }
 
-export function aDejaVote(pollId: number, pseudo: string): boolean {
-  return votes.some((vote) => vote.pollId === pollId && vote.pseudo === pseudo);
+export function trouverVote(pollId: number, pseudo: string): Vote | undefined {
+  return votes.find((vote) => vote.pollId === pollId && vote.pseudo === pseudo);
+}
+
+export function dernierSondage(salle: string): Poll | undefined {
+  return [...sondages].reverse().find((sondage) => sondage.room === salle);
 }
 
 export function enregistrerVote(vote: Vote) {

@@ -1,6 +1,6 @@
 import express from "express";
 import { createServer } from "http";
-import { Namespace, Server } from "socket.io";
+import { Namespace, Server, Socket } from "socket.io";
 import {
   AdminVersClient,
   ClientVersAdmin,
@@ -9,13 +9,14 @@ import {
   ServeurVersClient,
 } from "./evenements";
 import {
-  aDejaVote,
   calculerResultats,
   cloturerSondage,
+  dernierSondage,
   enregistrerVote,
   ouvrirSondage,
   sondageOuvert,
   trouverSondage,
+  trouverVote,
 } from "./sondages";
 import { Participant } from "./types";
 
@@ -29,34 +30,80 @@ const io = new Server<ClientVersServeur, ServeurVersClient, Record<string, never
 const admin: Namespace<ClientVersAdmin, AdminVersClient, Record<string, never>, DonneesSocket> =
   io.of("/admin");
 
+type SocketParticipant = Socket<ClientVersServeur, ServeurVersClient, Record<string, never>, DonneesSocket>;
+type Session = { idSession: string; socketId: string | null };
+
 const participants = new Map<string, Participant>();
+const sessions = new Map<string, Session>();
+
+function estConnecte(pseudo: string): boolean {
+  return (sessions.get(pseudo)?.socketId ?? null) !== null;
+}
 
 function envoyerPresents(salle: string) {
   const pseudos = [...participants.values()]
-    .filter((participant) => participant.room === salle)
+    .filter((participant) => participant.room === salle && estConnecte(participant.pseudo))
     .map((participant) => participant.pseudo);
   io.to(salle).emit("salle:presents", pseudos);
 }
 
+function envoyerSondage(socket: SocketParticipant, salle: string, restauration: boolean) {
+  const sondage = restauration ? dernierSondage(salle) : sondageOuvert(salle);
+  if (sondage === undefined) {
+    return;
+  }
+  const resultats = calculerResultats(sondage);
+  if (sondage.open) {
+    socket.emit("sondage:ouvert", resultats);
+  } else {
+    socket.emit("sondage:clos", resultats);
+  }
+  const vote = trouverVote(sondage.id, socket.data.pseudo);
+  if (vote !== undefined) {
+    socket.emit("sondage:monvote", vote.pollId, vote.choice);
+  }
+}
+
 io.use((socket, next) => {
   const pseudo: unknown = socket.handshake.auth.pseudo;
+  const idSession: unknown = socket.handshake.auth.idSession;
   if (typeof pseudo !== "string" || pseudo.trim() === "") {
     next(new Error("Le pseudo est obligatoire"));
     return;
   }
-  if (participants.has(pseudo.trim())) {
+  const nom = pseudo.trim();
+  const session = sessions.get(nom);
+  const memeSession = session !== undefined && session.idSession === idSession;
+  if (estConnecte(nom) && !memeSession) {
     next(new Error("Ce pseudo est déjà pris"));
     return;
   }
-  socket.data.pseudo = pseudo.trim();
+  socket.data.pseudo = nom;
+  socket.data.idSession = typeof idSession === "string" ? idSession : "";
   next();
 });
 
 io.on("connection", (socket) => {
-  const participant: Participant = { pseudo: socket.data.pseudo, room: null };
+  const participant: Participant = participants.get(socket.data.pseudo) ?? {
+    pseudo: socket.data.pseudo,
+    room: null,
+  };
   participants.set(participant.pseudo, participant);
 
+  const ancienneSocketId = sessions.get(participant.pseudo)?.socketId ?? null;
+  sessions.set(participant.pseudo, { idSession: socket.data.idSession, socketId: socket.id });
+  if (ancienneSocketId !== null) {
+    io.sockets.sockets.get(ancienneSocketId)?.disconnect();
+  }
+
   socket.emit("salle:liste", SALLES);
+
+  if (participant.room !== null) {
+    socket.join(participant.room);
+    socket.emit("salle:actuelle", participant.room);
+    envoyerPresents(participant.room);
+    envoyerSondage(socket, participant.room, true);
+  }
 
   socket.on("salle:rejoindre", (salle, reponse) => {
     if (!SALLES.includes(salle)) {
@@ -78,10 +125,7 @@ io.on("connection", (socket) => {
     if (ancienneSalle !== null) {
       envoyerPresents(ancienneSalle);
     }
-    const sondage = sondageOuvert(salle);
-    if (sondage !== undefined) {
-      socket.emit("sondage:ouvert", calculerResultats(sondage));
-    }
+    envoyerSondage(socket, salle, false);
   });
 
   socket.on("sondage:voter", (pollId, choix, reponse) => {
@@ -102,7 +146,7 @@ io.on("connection", (socket) => {
       reponse({ ok: false, raison: "Ce choix n'existe pas" });
       return;
     }
-    if (aDejaVote(sondage.id, participant.pseudo)) {
+    if (trouverVote(sondage.id, participant.pseudo) !== undefined) {
       reponse({ ok: false, raison: "Vous avez déjà voté" });
       return;
     }
@@ -114,7 +158,11 @@ io.on("connection", (socket) => {
   });
 
   socket.on("disconnect", () => {
-    participants.delete(participant.pseudo);
+    const session = sessions.get(participant.pseudo);
+    if (session === undefined || session.socketId !== socket.id) {
+      return;
+    }
+    session.socketId = null;
     if (participant.room !== null) {
       envoyerPresents(participant.room);
     }

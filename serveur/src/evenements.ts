@@ -20,7 +20,9 @@ export type ClientVersServeur = {
 
 export type ServeurVersClient = {
   "salle:liste": (salles: string[]) => void;
+  "salle:actuelle": (salle: string) => void;
   "salle:presents": (pseudos: string[]) => void;
+  "sondage:monvote": (pollId: number, choix: string) => void;
   "sondage:ouvert": (resultats: Resultats) => void;
   "sondage:resultats": (resultats: Resultats) => void;
   "sondage:clos": (resultats: Resultats) => void;
@@ -40,4 +42,5 @@ export type AdminVersClient = {
 
 export type DonneesSocket = {
   pseudo: string;
+  idSession: string;
 };
