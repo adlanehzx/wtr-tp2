@@ -15,5 +15,6 @@ export type Resultats = {
 export type StatSalle = {
   salle: string;
   presents: number;
+  pseudos: string[];
   votants: number;
 };

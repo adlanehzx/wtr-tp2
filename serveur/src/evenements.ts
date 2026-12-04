@@ -11,7 +11,14 @@ export type Resultats = {
 export type StatSalle = {
   salle: string;
   presents: number;
+  pseudos: string[];
   votants: number;
+};
+
+export type DonneesMessage = {
+  salle: string;
+  pseudo: string;
+  texte: string;
 };
 
 export type DonneesSondage = {
@@ -31,6 +38,7 @@ export type ServeurVersClient = {
   "salle:actuelle": (salle: string) => void;
   "salle:presents": (pseudos: string[]) => void;
   "sondage:monvote": (pollId: number, choix: string) => void;
+  "message:prive": (texte: string) => void;
   "sondage:ouvert": (resultats: Resultats) => void;
   "sondage:resultats": (resultats: Resultats) => void;
   "sondage:clos": (resultats: Resultats) => void;
@@ -39,6 +47,7 @@ export type ServeurVersClient = {
 export type ClientVersAdmin = {
   "sondage:ouvrir": (donnees: DonneesSondage, reponse: (resultat: Reponse) => void) => void;
   "sondage:cloturer": (salle: string, reponse: (resultat: Reponse) => void) => void;
+  "message:envoyer": (donnees: DonneesMessage, reponse: (resultat: Reponse) => void) => void;
 };
 
 export type AdminVersClient = {

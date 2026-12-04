@@ -12,6 +12,8 @@ export default function Animateur() {
   const [salle, setSalle] = useState("");
   const [question, setQuestion] = useState("");
   const [duree, setDuree] = useState("");
+  const [destinataire, setDestinataire] = useState("");
+  const [texte, setTexte] = useState("");
   const [stats, setStats] = useState<StatSalle[]>([]);
   const [choix, setChoix] = useState(["", "", "", ""]);
   const [sondages, setSondages] = useState<Record<string, Resultats>>({});
@@ -57,6 +59,16 @@ export default function Animateur() {
       },
       (reponse: Reponse) => afficher(reponse, "Sondage ouvert")
     );
+  }
+
+  function envoyerMessage(evenement: FormEvent) {
+    evenement.preventDefault();
+    socket?.emit("message:envoyer", { salle, pseudo: destinataire, texte }, (reponse: Reponse) => {
+      afficher(reponse, "Message envoyé");
+      if (reponse.ok) {
+        setTexte("");
+      }
+    });
   }
 
   function cloturer() {
@@ -140,6 +152,17 @@ export default function Animateur() {
           ))}
         </tbody>
       </table>
+      <h2>Message privé ({salle})</h2>
+      <form onSubmit={envoyerMessage}>
+        <select value={destinataire} onChange={(e) => setDestinataire(e.target.value)}>
+          <option value="">Choisir un participant</option>
+          {(stats.find((stat) => stat.salle === salle)?.pseudos ?? []).map((pseudo) => (
+            <option key={pseudo}>{pseudo}</option>
+          ))}
+        </select>
+        <input value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Message" />
+        <button type="submit">Envoyer</button>
+      </form>
       {sondages[salle] !== undefined && (
         <div>
           <h2>{sondages[salle].sondage.question}</h2>

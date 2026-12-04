@@ -51,9 +51,11 @@ function presentsDe(salle: string): string[] {
 function envoyerStats() {
   const stats = SALLES.map((salle) => {
     const sondage = sondageOuvert(salle);
+    const pseudos = presentsDe(salle);
     return {
       salle,
-      presents: presentsDe(salle).length,
+      presents: pseudos.length,
+      pseudos,
       votants: sondage === undefined ? 0 : nombreVotes(sondage.id),
     };
   });
@@ -253,6 +255,21 @@ admin.on("connection", (socket) => {
     io.to(sondage.room).emit("sondage:ouvert", resultats);
     admin.emit("sondage:ouvert", resultats);
     envoyerStats();
+  });
+
+  socket.on("message:envoyer", (donnees, reponse) => {
+    const texte = typeof donnees.texte === "string" ? donnees.texte.trim() : "";
+    if (texte === "") {
+      reponse({ ok: false, raison: "Le message est vide" });
+      return;
+    }
+    const socketId = sessions.get(donnees.pseudo)?.socketId ?? null;
+    if (socketId === null || !presentsDe(donnees.salle).includes(donnees.pseudo)) {
+      reponse({ ok: false, raison: "Ce participant n'est pas présent dans cette salle" });
+      return;
+    }
+    io.to(socketId).emit("message:prive", texte);
+    reponse({ ok: true });
   });
 
   socket.on("sondage:cloturer", (salle, reponse) => {

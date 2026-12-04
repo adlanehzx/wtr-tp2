@@ -16,6 +16,7 @@ export default function App() {
   const [sondage, setSondage] = useState<Resultats | null>(null);
   const [monVote, setMonVote] = useState<MonVote | null>(null);
   const [messageVote, setMessageVote] = useState("");
+  const [messages, setMessages] = useState<string[]>([]);
 
   function seConnecter(evenement: FormEvent) {
     evenement.preventDefault();
@@ -41,6 +42,9 @@ export default function App() {
     nouvelleSocket.on("sondage:ouvert", setSondage);
     nouvelleSocket.on("sondage:resultats", setSondage);
     nouvelleSocket.on("sondage:clos", setSondage);
+    nouvelleSocket.on("message:prive", (texte: string) =>
+      setMessages((actuels) => [...actuels, texte])
+    );
     nouvelleSocket.on("sondage:monvote", (pollId: number, choix: string) =>
       setMonVote({ pollId, choix })
     );
@@ -104,6 +108,16 @@ export default function App() {
           {nom}
         </button>
       ))}
+      {messages.length > 0 && (
+        <div>
+          <h2>Messages de l'animateur</h2>
+          <ul>
+            {messages.map((texte, index) => (
+              <li key={index}>{texte}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {salle !== null && (
         <div>
           <h2>Présents dans {salle}</h2>
