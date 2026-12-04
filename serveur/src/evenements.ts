@@ -5,12 +5,20 @@ export type Reponse = { ok: true } | { ok: false; raison: string };
 export type Resultats = {
   sondage: Poll;
   comptes: Record<string, number>;
+  secondesRestantes: number | null;
+};
+
+export type StatSalle = {
+  salle: string;
+  presents: number;
+  votants: number;
 };
 
 export type DonneesSondage = {
   salle: string;
   question: string;
   choix: string[];
+  duree?: number;
 };
 
 export type ClientVersServeur = {
@@ -38,6 +46,7 @@ export type AdminVersClient = {
   "sondage:ouvert": (resultats: Resultats) => void;
   "sondage:resultats": (resultats: Resultats) => void;
   "sondage:clos": (resultats: Resultats) => void;
+  "salles:stats": (stats: StatSalle[]) => void;
 };
 
 export type DonneesSocket = {

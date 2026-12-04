@@ -9,4 +9,11 @@ export type Resultats = {
     open: boolean;
   };
   comptes: Record<string, number>;
+  secondesRestantes: number | null;
+};
+
+export type StatSalle = {
+  salle: string;
+  presents: number;
+  votants: number;
 };

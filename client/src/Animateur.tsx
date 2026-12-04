@@ -1,7 +1,7 @@
 import { FormEvent, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import ListeResultats from "./ListeResultats";
-import { Reponse, Resultats } from "./types";
+import { Reponse, Resultats, StatSalle } from "./types";
 
 export default function Animateur() {
   const [token, setToken] = useState("");
@@ -11,6 +11,8 @@ export default function Animateur() {
   const [salles, setSalles] = useState<string[]>([]);
   const [salle, setSalle] = useState("");
   const [question, setQuestion] = useState("");
+  const [duree, setDuree] = useState("");
+  const [stats, setStats] = useState<StatSalle[]>([]);
   const [choix, setChoix] = useState(["", "", "", ""]);
   const [sondages, setSondages] = useState<Record<string, Resultats>>({});
 
@@ -32,6 +34,7 @@ export default function Animateur() {
     });
     const memoriser = (resultats: Resultats) =>
       setSondages((actuels) => ({ ...actuels, [resultats.sondage.room]: resultats }));
+    nouvelleSocket.on("salles:stats", setStats);
     nouvelleSocket.on("sondage:ouvert", memoriser);
     nouvelleSocket.on("sondage:resultats", memoriser);
     nouvelleSocket.on("sondage:clos", memoriser);
@@ -44,8 +47,15 @@ export default function Animateur() {
   function ouvrir(evenement: FormEvent) {
     evenement.preventDefault();
     const choixRemplis = choix.filter((texte) => texte.trim() !== "");
-    socket?.emit("sondage:ouvrir", { salle, question, choix: choixRemplis }, (reponse: Reponse) =>
-      afficher(reponse, "Sondage ouvert")
+    socket?.emit(
+      "sondage:ouvrir",
+      {
+        salle,
+        question,
+        choix: choixRemplis,
+        duree: duree.trim() === "" ? undefined : Number(duree),
+      },
+      (reponse: Reponse) => afficher(reponse, "Sondage ouvert")
     );
   }
 
@@ -99,12 +109,37 @@ export default function Animateur() {
             placeholder={`Choix ${index + 1}`}
           />
         ))}
+        <input
+          type="number"
+          value={duree}
+          onChange={(e) => setDuree(e.target.value)}
+          placeholder="Durée en secondes (facultatif)"
+        />
         <button type="submit">Ouvrir le sondage</button>
         <button type="button" onClick={cloturer}>
           Clôturer le sondage
         </button>
       </form>
       {message !== "" && <p>{message}</p>}
+      <h2>Salles</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Salle</th>
+            <th>Présents</th>
+            <th>Ont voté</th>
+          </tr>
+        </thead>
+        <tbody>
+          {stats.map((stat) => (
+            <tr key={stat.salle}>
+              <td>{stat.salle}</td>
+              <td>{stat.presents}</td>
+              <td>{stat.votants}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {sondages[salle] !== undefined && (
         <div>
           <h2>{sondages[salle].sondage.question}</h2>

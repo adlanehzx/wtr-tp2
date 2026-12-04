@@ -11,14 +11,16 @@ import {
 import {
   calculerResultats,
   cloturerSondage,
+  definirFin,
   dernierSondage,
   enregistrerVote,
+  nombreVotes,
   ouvrirSondage,
   sondageOuvert,
   trouverSondage,
   trouverVote,
 } from "./sondages";
-import { Participant } from "./types";
+import { Participant, Poll } from "./types";
 
 const SALLES = ["Salle 1", "Salle 2", "Salle 3"];
 const TOKEN_ANIMATEUR = process.env.ANIMATEUR_TOKEN;
@@ -40,11 +42,35 @@ function estConnecte(pseudo: string): boolean {
   return (sessions.get(pseudo)?.socketId ?? null) !== null;
 }
 
-function envoyerPresents(salle: string) {
-  const pseudos = [...participants.values()]
+function presentsDe(salle: string): string[] {
+  return [...participants.values()]
     .filter((participant) => participant.room === salle && estConnecte(participant.pseudo))
     .map((participant) => participant.pseudo);
-  io.to(salle).emit("salle:presents", pseudos);
+}
+
+function envoyerStats() {
+  const stats = SALLES.map((salle) => {
+    const sondage = sondageOuvert(salle);
+    return {
+      salle,
+      presents: presentsDe(salle).length,
+      votants: sondage === undefined ? 0 : nombreVotes(sondage.id),
+    };
+  });
+  admin.emit("salles:stats", stats);
+}
+
+function envoyerPresents(salle: string) {
+  io.to(salle).emit("salle:presents", presentsDe(salle));
+  envoyerStats();
+}
+
+function cloturer(sondage: Poll) {
+  cloturerSondage(sondage);
+  const resultats = calculerResultats(sondage);
+  io.to(sondage.room).emit("sondage:clos", resultats);
+  admin.emit("sondage:clos", resultats);
+  envoyerStats();
 }
 
 function envoyerSondage(socket: SocketParticipant, salle: string, restauration: boolean) {
@@ -155,6 +181,7 @@ io.on("connection", (socket) => {
     const resultats = calculerResultats(sondage);
     io.to(sondage.room).emit("sondage:resultats", resultats);
     admin.emit("sondage:resultats", resultats);
+    envoyerStats();
   });
 
   socket.on("disconnect", () => {
@@ -180,6 +207,7 @@ admin.use((socket, next) => {
 
 admin.on("connection", (socket) => {
   socket.emit("salle:liste", SALLES);
+  envoyerStats();
 
   socket.on("sondage:ouvrir", (donnees, reponse) => {
     const question = typeof donnees.question === "string" ? donnees.question.trim() : "";
@@ -202,15 +230,29 @@ admin.on("connection", (socket) => {
       reponse({ ok: false, raison: "Les choix doivent être non vides et différents" });
       return;
     }
+    const duree = donnees.duree;
+    if (duree !== undefined && (!Number.isInteger(duree) || duree < 5 || duree > 3600)) {
+      reponse({ ok: false, raison: "La durée doit être comprise entre 5 et 3600 secondes" });
+      return;
+    }
     if (sondageOuvert(donnees.salle) !== undefined) {
       reponse({ ok: false, raison: "Un sondage est déjà ouvert dans cette salle" });
       return;
     }
     const sondage = ouvrirSondage(donnees.salle, question, choix);
+    if (duree !== undefined) {
+      definirFin(sondage.id, Date.now() + duree * 1000);
+      setTimeout(() => {
+        if (sondage.open) {
+          cloturer(sondage);
+        }
+      }, duree * 1000);
+    }
     reponse({ ok: true });
     const resultats = calculerResultats(sondage);
     io.to(sondage.room).emit("sondage:ouvert", resultats);
     admin.emit("sondage:ouvert", resultats);
+    envoyerStats();
   });
 
   socket.on("sondage:cloturer", (salle, reponse) => {
@@ -219,10 +261,7 @@ admin.on("connection", (socket) => {
       reponse({ ok: false, raison: "Aucun sondage ouvert dans cette salle" });
       return;
     }
-    cloturerSondage(sondage);
-    const resultats = calculerResultats(sondage);
-    io.to(salle).emit("sondage:clos", resultats);
-    admin.emit("sondage:clos", resultats);
+    cloturer(sondage);
     reponse({ ok: true });
   });
 });
