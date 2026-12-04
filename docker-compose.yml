@@ -1,6 +1,8 @@
 services:
   serveur:
     build: ./serveur
+    environment:
+      ANIMATEUR_TOKEN: ${ANIMATEUR_TOKEN:-token-test}
     restart: unless-stopped
 
   client:

@@ -5,6 +5,7 @@ import { ClientVersServeur, DonneesSocket, ServeurVersClient } from "./evenement
 import { Participant } from "./types";
 
 const SALLES = ["Salle 1", "Salle 2", "Salle 3"];
+const TOKEN_ANIMATEUR = process.env.ANIMATEUR_TOKEN;
 
 const app = express();
 const httpServer = createServer(app);
@@ -67,6 +68,15 @@ io.on("connection", (socket) => {
       envoyerPresents(participant.room);
     }
   });
+});
+
+io.of("/admin").use((socket, next) => {
+  const token: unknown = socket.handshake.auth.token;
+  if (TOKEN_ANIMATEUR === undefined || token !== TOKEN_ANIMATEUR) {
+    next(new Error("Token animateur invalide"));
+    return;
+  }
+  next();
 });
 
 const port = Number(process.env.PORT) || 4000;
