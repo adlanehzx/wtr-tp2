@@ -1,0 +1,29 @@
+import { Resultats } from "./evenements";
+import { Poll, Vote } from "./types";
+
+const sondages: Poll[] = [];
+export const votes: Vote[] = [];
+let prochainId = 1;
+
+export function sondageOuvert(salle: string): Poll | undefined {
+  return sondages.find((sondage) => sondage.room === salle && sondage.open);
+}
+
+export function ouvrirSondage(salle: string, question: string, choix: string[]): Poll {
+  const sondage: Poll = { id: prochainId, room: salle, question, choices: choix, open: true };
+  prochainId += 1;
+  sondages.push(sondage);
+  return sondage;
+}
+
+export function cloturerSondage(sondage: Poll) {
+  sondage.open = false;
+}
+
+export function calculerResultats(sondage: Poll): Resultats {
+  const comptes: Record<string, number> = {};
+  for (const choix of sondage.choices) {
+    comptes[choix] = votes.filter((vote) => vote.pollId === sondage.id && vote.choice === choix).length;
+  }
+  return { sondage, comptes };
+}

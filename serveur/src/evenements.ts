@@ -1,4 +1,17 @@
+import { Poll } from "./types";
+
 export type Reponse = { ok: true } | { ok: false; raison: string };
+
+export type Resultats = {
+  sondage: Poll;
+  comptes: Record<string, number>;
+};
+
+export type DonneesSondage = {
+  salle: string;
+  question: string;
+  choix: string[];
+};
 
 export type ClientVersServeur = {
   "salle:rejoindre": (salle: string, reponse: (resultat: Reponse) => void) => void;
@@ -7,6 +20,17 @@ export type ClientVersServeur = {
 export type ServeurVersClient = {
   "salle:liste": (salles: string[]) => void;
   "salle:presents": (pseudos: string[]) => void;
+  "sondage:clos": (resultats: Resultats) => void;
+};
+
+export type ClientVersAdmin = {
+  "sondage:ouvrir": (donnees: DonneesSondage, reponse: (resultat: Reponse) => void) => void;
+  "sondage:cloturer": (salle: string, reponse: (resultat: Reponse) => void) => void;
+};
+
+export type AdminVersClient = {
+  "salle:liste": (salles: string[]) => void;
+  "sondage:clos": (resultats: Resultats) => void;
 };
 
 export type DonneesSocket = {

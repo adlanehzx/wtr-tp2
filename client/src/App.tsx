@@ -1,7 +1,6 @@
 import { FormEvent, useState } from "react";
 import { io, Socket } from "socket.io-client";
-
-type Reponse = { ok: true } | { ok: false; raison: string };
+import { Reponse, Resultats } from "./types";
 
 export default function App() {
   const [pseudo, setPseudo] = useState("");
@@ -10,6 +9,7 @@ export default function App() {
   const [salles, setSalles] = useState<string[]>([]);
   const [salle, setSalle] = useState<string | null>(null);
   const [presents, setPresents] = useState<string[]>([]);
+  const [clos, setClos] = useState<Resultats | null>(null);
 
   function seConnecter(evenement: FormEvent) {
     evenement.preventDefault();
@@ -29,6 +29,7 @@ export default function App() {
     });
     nouvelleSocket.on("salle:liste", setSalles);
     nouvelleSocket.on("salle:presents", setPresents);
+    nouvelleSocket.on("sondage:clos", setClos);
   }
 
   function rejoindre(nom: string) {
@@ -36,6 +37,7 @@ export default function App() {
       if (reponse.ok) {
         setErreur("");
         setSalle(nom);
+        setClos(null);
       } else {
         setErreur(reponse.raison);
       }
@@ -75,6 +77,18 @@ export default function App() {
           <ul>
             {presents.map((nom) => (
               <li key={nom}>{nom}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {clos !== null && (
+        <div>
+          <h2>Résultats finaux : {clos.sondage.question}</h2>
+          <ul>
+            {Object.entries(clos.comptes).map(([nom, nombre]) => (
+              <li key={nom}>
+                {nom} : {nombre}
+              </li>
             ))}
           </ul>
         </div>
